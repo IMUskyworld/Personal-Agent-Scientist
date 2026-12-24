@@ -1,0 +1,8 @@
+interface:
+  display_name: "labloop Research Loop"
+  short_description: "Plan, run, analyze, and report parameter experiments"
+  icon_small: "./assets/icon-512.png"
+  icon_large: "./assets/icon-512.png"
+  default_prompt: "Use $labloop-research-loop to plan a batch-size experiment for my training command."
+policy:
+  allow_implicit_invocation: true

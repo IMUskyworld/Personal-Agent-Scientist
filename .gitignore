@@ -23,3 +23,9 @@ htmlcov/
 .vscode/
 Thumbs.db
 Desktop.ini
+
+# generated demo/report artifacts
+.labloop-demo/
+
+# generated release bundles
+agensi-skill/dist/

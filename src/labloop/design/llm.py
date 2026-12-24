@@ -12,14 +12,14 @@ from labloop.llm import LlmClient, redact
 from labloop.recipes.model import Recipe
 
 DESIGN_SYSTEM = (
-    "你是实验设计助手。给定研究问题与实验配方，输出严格 JSON（不要任何额外文字）：\n"
+    "你是实验设计助手。给定研究问题与实验配方，输出严格 json（不要任何额外文字）：\n"
     '{"hypothesis": {"statement": str, "variable": str, "expected_effect": str, "rationale": str}, '
     '"parameter": {"name": str, "values": [str]}, "notes": [str]}\n'
     "约束：parameter.values 数量不超过 max_runs；如果用户已经给出变量的取值列表，必须沿用这些取值。"
 )
 
 ANALYZE_SYSTEM = (
-    "你是实验结果分析助手。给定本轮参数-指标表格，输出严格 JSON（不要任何额外文字）：\n"
+    "你是实验结果分析助手。给定本轮参数-指标表格，输出严格 json（不要任何额外文字）：\n"
     '{"summary": str, "findings": [{"kind": str, "detail": str}], '
     '"best": {"param": str, "value": str, "metric_value": number} | null, '
     '"boundary": bool, "next": {"param": str, "values": [str], "rationale": str} | null, '

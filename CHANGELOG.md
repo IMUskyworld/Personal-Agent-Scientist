@@ -2,6 +2,28 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- LLM provider presets: `custom` / `deepseek` / `qwen`; DeepSeek defaults to
+  `https://api.deepseek.com`, model `deepseek-flash`, JSON Output
+  (`response_format={"type": "json_object"}`), and accepts `DEEPSEEK_API_KEY`
+  as a fallback for `LABLOOP_LLM_API_KEY`.
+- `LABLOOP_LLM_PROVIDER` / `LABLOOP_LLM_JSON_MODE` environment overrides and
+  structured configuration validation.
+- Pre-implementation related-work survey in `docs/RELATED-WORK.md`.
+- Agensi Skill wrapper (`agensi-skill/labloop-research-loop`) and upload ZIP (`agensi-skill/dist/labloop-research-loop.zip`) with self-contained `SKILL.md`, standard-library planner/runner/analyzer, and workflow/provider references.
+
+### Security
+
+- Experiment child processes no longer inherit `DEEPSEEK_API_KEY` in addition
+  to `LABLOOP_LLM_API_KEY`.
+
+### Docs
+
+- README/DEVELOPMENT updated with DeepSeek configuration and current test
+  coverage notes.
 ## [0.1.0] — 2026-10-20
 
 首个可发布版本：把「我想研究 X 对 Y 的影响」变成自动执行的研究循环。

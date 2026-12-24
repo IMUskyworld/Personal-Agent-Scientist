@@ -26,7 +26,7 @@ DEFAULT_TIMEOUT_S = 1800.0
 TERMINATE_GRACE_S = 5.0
 
 #: labloop 自己的密钥绝不下发给实验进程（§16：密钥只留在 labloop 侧）。
-SECRET_ENV_KEYS = ("LABLOOP_LLM_API_KEY",)
+SECRET_ENV_KEYS = ("LABLOOP_LLM_API_KEY", "DEEPSEEK_API_KEY")
 
 
 def _now() -> str:

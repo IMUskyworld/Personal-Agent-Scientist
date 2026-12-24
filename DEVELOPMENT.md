@@ -39,7 +39,7 @@ labloop 的定位：
 - `next`：采纳建议生成下一轮计划。
 - `auto`：设计→执行→分析→下一轮的全自动循环（预算与轮次上限）。
 - `report`：console / report.json / 自包含 report.html（SVG 折线图）。
-- 双后端：LLM（OpenAI 兼容端点，Qwen 可用）与离线启发式（网格矩阵 + 统计规则）。
+- 双后端：LLM（OpenAI 兼容端点；内置 DeepSeek/Qwen provider 预设，也支持自定义 base_url）与离线启发式（网格矩阵 + 统计规则）。
 
 **不做（MVP 明确排除）：**
 
@@ -345,7 +345,7 @@ labloop version
 `analyze(round_results, study) -> RoundAnalysis`。
 **研究变量（MVP）**：单变量——`--var` 给出多于一个变量时结构化报错（`TOO_MANY_VARIABLES`）；矩阵 = 该变量取值的枚举，超过 `--max-runs` 拒绝生成。
 
-- **LLM 后端**：OpenAI 兼容 `POST {base_url}/chat/completions`；要求严格 JSON 输出并用 pydantic 校验；失败重试 1 次；仍失败 → 报错（显式 `--backend llm`）或降级到离线后端（`auto` 模式，并在 `fallback_reason` 记录原因）。输入中的家目录路径先脱敏。默认 `temperature=0.2`。
+- **LLM 后端**：OpenAI 兼容 `POST {base_url}/chat/completions`；要求严格 JSON 输出并用 pydantic 校验；失败重试 1 次；仍失败 → 报错（显式 `--backend llm`）或降级到离线后端（`auto` 模式，并在 `fallback_reason` 记录原因）。输入中的家目录路径先脱敏。默认 `temperature=0.2`。provider 预设决定默认 endpoint/model 与 JSON Output 模式；DeepSeek 预设发送 `response_format={"type":"json_object"}`，prompt 含示例与 `json` 字样。
 - **降级边界（ADR 0001 #4）**：
   - `--backend llm`（显式）→ LLM 不可用或输出非法 → **直接报错**（exit 3），错误信息给出替代方案（`--backend offline` / `--backend auto`），**不静默**换成离线结果；
   - `--backend auto` → 允许降级：设计阶段写进 `plan.notes`，分析阶段写进 `fallback_reason`；
@@ -361,7 +361,7 @@ labloop version
 
 - **命令执行**：`cmd /c "<command>"`（Windows）/ `sh -c <command>`（POSIX），在 study.cwd 下；环境继承当前进程，并注入 `LABLOOP_RUN_ID` / `LABLOOP_ROUND`（便于实验脚本自识别）。
   - **Windows 引号**：cmd 会吃掉命令文本的首尾引号，Python 用 list 传参时又会二次转义引号 → 任何含引号的命令（典型如 `"C:\Program Files\…\python.exe" train.py`）都会被改坏。做法：命令外面**再包一层引号**，并以**原始字符串**（不是 list）交给 `Popen`，让 cmd 原样拿到命令文本（见 §22）。
-- **密钥不下发**：实验子进程的环境里**不含** `LABLOOP_LLM_API_KEY`（`SECRET_ENV_KEYS`）。训练脚本即使打印环境变量也拿不到 labloop 的密钥。
+- **密钥不下发**：实验子进程的环境里**不含** `LABLOOP_LLM_API_KEY` 与 `DEEPSEEK_API_KEY`（`SECRET_ENV_KEYS`）。训练脚本即使打印环境变量也拿不到 labloop 的密钥。
 - **串行**：一次只跑一个 run（GPU 独占是常态）。
 - **超时**：默认 1800s（配方可覆盖）；超时 → **终止整个进程树** → 5s 宽限 → 强杀整棵树 → `status=timeout`。
   - 只杀 shell 是不够的：`cmd /c yolo train …` 的真正训练进程是孙进程，杀掉 shell 会让它继续占着显存。
@@ -417,7 +417,7 @@ LLM 后端可给出同样结构的建议（仍受 `--max-runs` 与数值校验�
 | `pydantic` v2 | 数据模型与 schema |
 | `rich` | 控制台 |
 | `jinja2` | HTML 模板 |
-| `httpx` | LLM 调用 |
+| `httpx` | LLM 调用（OpenAI 兼容 chat completions） |
 | `packaging` | 版本比较（保留给后续收敛判定） |
 
 开发依赖：pytest / pytest-cov / ruff / pyright。Python ≥ 3.11。构建后端 hatchling。
@@ -435,12 +435,17 @@ max_rounds = 3
 
 [llm]
 enabled = false
+# custom（默认）| deepseek | qwen
+provider = "custom"
 base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 model = "qwen3.8-flash"
+# 不写 json_mode 时使用 provider 默认值；DeepSeek 预设默认启用 json_object
+# json_mode = true
 ```
 
-环境变量（优先级最高）：`LABLOOP_LLM_BASE_URL` / `LABLOOP_LLM_MODEL` / `LABLOOP_LLM_API_KEY`。
-密钥只从环境变量读取，**不落盘、不入日志、不入报告**。
+环境变量（优先级最高）：`LABLOOP_LLM_PROVIDER` / `LABLOOP_LLM_BASE_URL` / `LABLOOP_LLM_MODEL` / `LABLOOP_LLM_JSON_MODE` / `LABLOOP_LLM_API_KEY`。
+
+DeepSeek 预设：`provider = "deepseek"` 时默认 `base_url = "https://api.deepseek.com"`、`model = "deepseek-flash"`，并启用 `response_format={"type": "json_object"}`；API key 优先读取 `LABLOOP_LLM_API_KEY`，否则回退 `DEEPSEEK_API_KEY`。显式配置的 `base_url` / `model` 始终覆盖预设。无论使用哪个 provider，API key 都只从环境变量读取，**不落盘、不入日志、不入报告**。
 
 ## 16. 安全与隐私
 
@@ -583,8 +588,8 @@ M1 domain/paths/config → M2 recipes → M3 design → M4 execute → M5 analyz
 - 离线 design 允许使用**配方内置参数**作为取值来源（`--var` 与配方参数都没有时才报错，§10 已更新）。
 - 额外提供 `labloop version` 命令与 `--config` 选项（无破坏性）。
 - 环境指纹不含内存信息（原计划中的 psutil 依赖已移除）。
-- **固定上下文可比性尚未逐 run 记录**：`RunResult` 里没有 fixed/recipe 快照，§12.2 的第一条目前只能靠「同一个 study 共享一份 fixed」间接保证。
-- **LLM 尚未实现「失败重试 1 次」**（§10），当前是失败即报错（显式 llm）或降级（auto）。
+- **固定上下文可比性**：`RunResult.fixed` / `recipe_id` 已逐 run 记录，可比性守卫会检查它们是否一致。
+- **LLM 失败重试 1 次** 已由 `LlmBackend._chat()` 实现，并有回归测试覆盖。
 
 ### 24.5 发布前审计（2026-10-20，批次 1）
 

@@ -65,7 +65,12 @@ python scripts/labloop_dev.py plan <study>       # 先看要跑什么（不执�
 python scripts/labloop_dev.py auto <study> --yes --max-rounds 3
 python scripts/labloop_dev.py report <study>     # 生成自包含 HTML 报告
 
-# LLM 模式（Qwen / OpenAI 兼容端点）
+# LLM 模式：DeepSeek（内置 provider 预设，默认 https://api.deepseek.com / deepseek-flash）
+$env:LABLOOP_LLM_PROVIDER="deepseek"
+$env:LABLOOP_LLM_API_KEY="sk-..."   # 也可以用 DEEPSEEK_API_KEY
+python scripts/labloop_dev.py design "我要研究 batch size 对 YOLO 训练速度和准确率的影响" --recipe yolo --var batch=8,16,32,64 --backend llm
+
+# Qwen / 任意 OpenAI 兼容端点：显式 endpoint 优先于 provider 预设
 $env:LABLOOP_LLM_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
 $env:LABLOOP_LLM_MODEL="qwen3.8-flash"
 $env:LABLOOP_LLM_API_KEY="sk-..."
@@ -144,9 +149,9 @@ python scripts/export_schemas.py          # 重新生成 docs/schemas/*.json
 python scripts/bench_overhead.py          # §17 性能对照
 ```
 
-设计文档、决策记录（ADR）与数据协议见 [`DEVELOPMENT.md`](DEVELOPMENT.md) 与 [`docs/adr/`](docs/adr/)。
+设计文档、决策记录（ADR）、立项前同类项目调研与 DeepSeek 验收清单见 [`DEVELOPMENT.md`](DEVELOPMENT.md)、[`docs/RELATED-WORK.md`](docs/RELATED-WORK.md)、[`docs/DEEPSEEK-VERIFICATION.md`](docs/DEEPSEEK-VERIFICATION.md) 与 [`docs/adr/`](docs/adr/)。
 
-**本机验收边界**（详见 DEVELOPMENT.md §18）：本机（无 GPU）验收聚焦「设计 + 配置生成 + 报告 + 分析」；真实实验执行（YOLO 实战、Qwen 后端）属于 3090 交接项。
+**本机验收边界**（详见 DEVELOPMENT.md §18）：本机（无 GPU）验收聚焦「设计 + 配置生成 + 报告 + 分析」；真实实验执行（YOLO 实战、DeepSeek/Qwen 后端）属于 3090 交接项。
 
 ## English summary
 

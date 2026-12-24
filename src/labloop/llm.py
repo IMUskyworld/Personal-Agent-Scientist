@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from labloop.config import LabloopConfig, llm_api_key, llm_ready
+from labloop.config import LabloopConfig, llm_api_key, llm_ready, resolve_llm_config
 from labloop.errors import LLM_DISABLED, LLM_OUTPUT_INVALID, LLM_REQUEST_FAILED, LlmError
 
 LLM_TIMEOUT_S = 60.0
@@ -77,14 +77,15 @@ class LlmClient:
         ready, reason = self.ready()
         if not ready:
             raise LlmError(reason, code=LLM_DISABLED)
-        key = llm_api_key()
+        settings = resolve_llm_config(self._config)
+        key = llm_api_key(settings.provider)
         if not key:  # pragma: no cover - llm_ready guards this
             raise LlmError("缺少 API key", code=LLM_DISABLED)
-        base_url = self._config.llm.base_url
-        model = self._config.llm.model
+        base_url = settings.base_url
+        model = settings.model
         assert base_url is not None and model is not None
         url = f"{base_url.rstrip('/')}/chat/completions"
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": [
                 {"role": "system", "content": system},
@@ -93,6 +94,10 @@ class LlmClient:
             "temperature": 0.2,
             "max_tokens": max_tokens,
         }
+        if settings.json_mode:
+            # DeepSeek JSON Output requires this body field and a prompt containing
+            # the literal word "json" (both are satisfied by the current prompts).
+            payload["response_format"] = {"type": "json_object"}
         try:
             with httpx.Client(timeout=self._timeout_s, transport=self._transport) as client:
                 response = client.post(url, json=payload, headers={"Authorization": f"Bearer {key}"})

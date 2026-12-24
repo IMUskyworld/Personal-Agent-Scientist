@@ -127,9 +127,11 @@ def test_parse_metrics_csv_last_and_json_file(tmp_path: Path) -> None:
 
 def test_build_child_env_drops_labloop_secrets(monkeypatch) -> None:
     monkeypatch.setenv("LABLOOP_LLM_API_KEY", "super-secret")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-secret")
     monkeypatch.setenv("TRAINING_DATA", "/data/coco")
     env = build_child_env({"LABLOOP_RUN_ID": "r001-batch-8", "LABLOOP_ROUND": "1"})
     assert "LABLOOP_LLM_API_KEY" not in env
+    assert "DEEPSEEK_API_KEY" not in env
     assert env["LABLOOP_RUN_ID"] == "r001-batch-8"
     assert env["LABLOOP_ROUND"] == "1"
     # 训练脚本需要的普通环境变量照常继承
@@ -138,8 +140,10 @@ def test_build_child_env_drops_labloop_secrets(monkeypatch) -> None:
 
 def test_build_child_env_cannot_be_reintroduced_by_env_extra(monkeypatch) -> None:
     monkeypatch.setenv("LABLOOP_LLM_API_KEY", "super-secret")
-    env = build_child_env({"LABLOOP_LLM_API_KEY": "leaked-again"})
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-secret")
+    env = build_child_env({"LABLOOP_LLM_API_KEY": "leaked-again", "DEEPSEEK_API_KEY": "leaked-again"})
     assert "LABLOOP_LLM_API_KEY" not in env
+    assert "DEEPSEEK_API_KEY" not in env
 
 
 def test_packages_hash_is_stable() -> None:
