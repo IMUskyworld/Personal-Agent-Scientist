@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from labloop.domain.enums import Goal, RunStatus
 from labloop.domain.models import NextSuggestion, RunResult
+from labloop.i18n import L
 
 
 @dataclass
@@ -64,9 +65,17 @@ def suggest_next(
 ) -> tuple[NextSuggestion | None, bool, str]:
     """Returns (suggestion, best-is-boundary, note). Implements §12.3."""
     if len(points) < 2:
-        return None, False, "有效数据点不足（<2），无法给出下一轮建议"
+        return (
+            None,
+            False,
+            L("有效数据点不足（<2），无法给出下一轮建议", "Too few valid points (<2) to suggest a next round"),
+        )
     if any(point.numeric is None for point in points):
-        return None, False, "参数取值不是数值，无法自动外推/收窄"
+        return (
+            None,
+            False,
+            L("参数取值不是数值，无法自动外推/收窄", "Parameter values are not numeric; cannot extrapolate or narrow"),
+        )
     ordered = sorted(points, key=lambda point: point.numeric or 0.0)
     numeric_values: list[float] = []
     for point in ordered:
@@ -74,7 +83,14 @@ def suggest_next(
         numeric_values.append(point.numeric)
     metrics = [point.metric for point in ordered]
     if max(metrics) - min(metrics) < 1e-12:
-        return None, False, "所有取值的指标相同，没有梯度信息可依据"
+        return (
+            None,
+            False,
+            L(
+                "所有取值的指标相同，没有梯度信息可依据",
+                "All parameter values have the same metric; no gradient signal",
+            ),
+        )
     best = pick_best(ordered, goal)
     assert best is not None
     index = ordered.index(best)
@@ -84,11 +100,21 @@ def suggest_next(
         step = min(numeric_values[i + 1] - numeric_values[i] for i in range(len(numeric_values) - 1))
         new_value = best_numeric + step if index == len(numeric_values) - 1 else best_numeric - step
         if new_value <= 0:
-            return None, True, f"外推值 {format_number(new_value)} ≤ 0，停止外推"
+            return (
+                None,
+                True,
+                L(
+                    f"外推值 {format_number(new_value)} ≤ 0，停止外推",
+                    f"Extrapolated value {format_number(new_value)} <= 0; stopping extrapolation",
+                ),
+            )
         suggestion = NextSuggestion(
             param=param,
             values=[format_number(new_value)],
-            rationale=f"最佳点在边界（{best.value}），按最小步长 {format_number(step)} 向外扩展一个点",
+            rationale=L(
+                f"最佳点在边界（{best.value}），按最小步长 {format_number(step)} 向外扩展一个点",
+                f"Best point is on the boundary ({best.value}); extend outward by one step of {format_number(step)}",
+            ),
         )
         return suggestion, True, ""
     left = numeric_values[index - 1]
@@ -97,11 +123,14 @@ def suggest_next(
     candidates = [format_number((left + best_numeric) / 2), format_number((best_numeric + right) / 2)]
     values = [value for value in dict.fromkeys(candidates) if value not in existing]
     if not values:
-        return None, False, "收窄得到的取值与已有取值重复，停止"
+        return None, False, L("收窄得到的取值与已有取值重复，停止", "Narrowed values duplicate existing ones; stopping")
     suggestion = NextSuggestion(
         param=param,
         values=values,
-        rationale=f"最佳点在内部（{best.value}），向两侧相邻取值收窄",
+        rationale=L(
+            f"最佳点在内部（{best.value}），向两侧相邻取值收窄",
+            f"Best point is interior ({best.value}); narrow toward adjacent values",
+        ),
     )
     return suggestion, False, ""
 
@@ -116,7 +145,16 @@ def describe_trend(points: list[SeriesPoint], primary_metric: str) -> str | None
     if all(abs(delta) < 1e-12 for delta in deltas):
         return None
     if all(delta > 0 for delta in deltas):
-        return f"{primary_metric} 随参数单调上升（{ordered[0].value} → {ordered[-1].value}）"
+        return L(
+            f"{primary_metric} 随参数单调上升（{ordered[0].value} → {ordered[-1].value}）",
+            f"{primary_metric} increases monotonically ({ordered[0].value} -> {ordered[-1].value})",
+        )
     if all(delta < 0 for delta in deltas):
-        return f"{primary_metric} 随参数单调下降（{ordered[0].value} → {ordered[-1].value}）"
-    return f"{primary_metric} 呈非单调变化（先升后降或先降后升），峰值需在最佳点附近确认"
+        return L(
+            f"{primary_metric} 随参数单调下降（{ordered[0].value} → {ordered[-1].value}）",
+            f"{primary_metric} decreases monotonically ({ordered[0].value} -> {ordered[-1].value})",
+        )
+    return L(
+        f"{primary_metric} 呈非单调变化（先升后降或先降后升），峰值需在最佳点附近确认",
+        f"{primary_metric} is non-monotonic (rises then falls, or vice versa); confirm the peak near the best point",
+    )

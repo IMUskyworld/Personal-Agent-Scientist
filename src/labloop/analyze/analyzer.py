@@ -6,6 +6,7 @@ from labloop.analyze.rules import build_series, order_points, pick_best, suggest
 from labloop.design.backend import AnalysisOutcome, DesignBackend
 from labloop.domain.enums import Confidence, RunStatus
 from labloop.domain.models import BestPoint, Comparability, Finding, NextSuggestion, RoundAnalysis, RunResult, Study
+from labloop.i18n import L
 
 _CONFIDENCE_ORDER = [Confidence.LOW, Confidence.MEDIUM, Confidence.HIGH]
 
@@ -18,30 +19,54 @@ def check_comparability(results: list[RunResult], *, primary_metric: str) -> Com
     if envs:
         platforms = {env.platform for env in envs}
         if len(platforms) > 1:
-            issues.append(f"平台不一致：{', '.join(sorted(platforms))}")
+            issues.append(
+                L(f"平台不一致：{', '.join(sorted(platforms))}", f"Platform mismatch: {', '.join(sorted(platforms))}")
+            )
         pythons = {env.python for env in envs}
         if len(pythons) > 1:
-            issues.append(f"Python 版本不一致：{', '.join(sorted(pythons))}")
+            issues.append(
+                L(
+                    f"Python 版本不一致：{', '.join(sorted(pythons))}",
+                    f"Python version mismatch: {', '.join(sorted(pythons))}",
+                )
+            )
         hashes = {env.packages_hash for env in envs}
         if len(hashes) > 1:
-            issues.append(f"环境包指纹不一致（{len(hashes)} 种）：{', '.join(sorted(hashes))}")
-        gpus = {env.gpu.name if env.gpu else "无" for env in envs}
+            issues.append(
+                L(
+                    f"环境包指纹不一致（{len(hashes)} 种）：{', '.join(sorted(hashes))}",
+                    f"Package hash mismatch ({len(hashes)} kinds): {', '.join(sorted(hashes))}",
+                )
+            )
+        gpus = {env.gpu.name if env.gpu else L("无", "none") for env in envs}
         if len(gpus) > 1:
-            issues.append(f"GPU 不一致：{', '.join(sorted(gpus))}")
+            issues.append(L(f"GPU 不一致：{', '.join(sorted(gpus))}", f"GPU mismatch: {', '.join(sorted(gpus))}"))
     # 固定上下文：fixed 参数 + 配方 id 必须一致（快照缺失的老结果不参与比较）
     snapshots = [(result.fixed, result.recipe_id) for result in ok_runs if result.fixed or result.recipe_id]
     if len(snapshots) >= 2:
         fixed_sets = {tuple(sorted(item[0].items())) for item in snapshots}
         if len(fixed_sets) > 1:
-            issues.append("固定上下文不一致（各 run 的 fixed 参数不同）")
+            issues.append(
+                L(
+                    "固定上下文不一致（各 run 的 fixed 参数不同）",
+                    "Fixed context mismatch (runs used different fixed parameters)",
+                )
+            )
         recipe_ids = {item[1] for item in snapshots if item[1]}
         if len(recipe_ids) > 1:
-            issues.append(f"配方不一致：{', '.join(sorted(recipe_ids))}")
+            issues.append(
+                L(f"配方不一致：{', '.join(sorted(recipe_ids))}", f"Recipe mismatch: {', '.join(sorted(recipe_ids))}")
+            )
     if len(ok_runs) < 2:
-        issues.append(f"可比较的 ok run 不足（{len(ok_runs)} 个）")
+        issues.append(L(f"可比较的 ok run 不足（{len(ok_runs)} 个）", f"Too few comparable ok runs ({len(ok_runs)})"))
     parsed = [result for result in ok_runs if primary_metric in result.metrics]
     if len(parsed) < 2:
-        issues.append(f"主指标 {primary_metric} 解析成功的 run 不足（{len(parsed)} 个）")
+        issues.append(
+            L(
+                f"主指标 {primary_metric} 解析成功的 run 不足（{len(parsed)} 个）",
+                f"Too few runs with parsed primary metric {primary_metric} ({len(parsed)})",
+            )
+        )
     return Comparability(ok=not issues, issues=issues)
 
 
@@ -73,7 +98,13 @@ def _reconcile_with_data(
     if not points:
         if outcome.best_value is not None:
             findings.append(
-                Finding(kind="note", detail=f"后端给出的最佳点「{outcome.best_value}」没有实测数据支撑，已忽略")
+                Finding(
+                    kind="note",
+                    detail=L(
+                        f"后端给出的最佳点「{outcome.best_value}」没有实测数据支撑，已忽略",
+                        f"Backend best point {outcome.best_value} has no measured data; ignored",
+                    ),
+                )
             )
         return None, False, findings
     ordered = order_points(points)
@@ -86,7 +117,10 @@ def _reconcile_with_data(
             findings.append(
                 Finding(
                     kind="note",
-                    detail=f"后端给出的最佳点「{outcome.best_value}」不在实测取值中，已按数据修正为 {derived.value}",
+                    detail=L(
+                        f"后端给出的最佳点「{outcome.best_value}」不在实测取值中，已按数据修正为 {derived.value}",
+                        f"Backend best point {outcome.best_value} not in measured values; corrected to {derived.value}",
+                    ),
                 )
             )
         elif outcome.best_metric is not None and abs(match.metric - outcome.best_metric) > 1e-9:
@@ -94,12 +128,23 @@ def _reconcile_with_data(
                 Finding(
                     kind="note",
                     detail=(
-                        f"后端给出的最佳指标值（{outcome.best_metric:g}）与实测（{match.metric:g}）不符，已按数据修正"
+                        L(
+                            f"后端给出的最佳指标值（{outcome.best_metric:g}）与实测（{match.metric:g}）不符，已按数据修正",
+                            f"Backend metric ({outcome.best_metric:g}) != measured ({match.metric:g}); corrected",
+                        )
                     ),
                 )
             )
     if outcome.boundary != boundary:
-        findings.append(Finding(kind="note", detail=f"边界判定已按实测数据修正（{boundary}）"))
+        findings.append(
+            Finding(
+                kind="note",
+                detail=L(
+                    f"边界判定已按实测数据修正（{boundary}）",
+                    f"Boundary flag corrected from measured data ({boundary})",
+                ),
+            )
+        )
     best = BestPoint(param=study.parameter.name, value=derived.value, metric_value=derived.metric)
     return best, boundary, findings
 
@@ -124,8 +169,12 @@ def analyze_round(
             Finding(
                 kind="note",
                 detail=(
-                    f"后端建议的变量「{suggestion.param}」与研究变量「{study.parameter.name}」不一致，"
-                    "已忽略该建议并改用离线规则"
+                    L(
+                        f"后端建议的变量「{suggestion.param}」与研究变量「{study.parameter.name}」不一致，"
+                        "已忽略该建议并改用离线规则",
+                        f"Backend-suggested variable '{suggestion.param}' differs from study variable "
+                        f"'{study.parameter.name}'; ignoring it and using the offline rule",
+                    )
                 ),
             )
         )

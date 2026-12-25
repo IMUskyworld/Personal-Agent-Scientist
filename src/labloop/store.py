@@ -7,6 +7,7 @@ from pathlib import Path
 
 from labloop.domain.models import ExperimentPlan, Report, RoundAnalysis, RunResult, Study
 from labloop.errors import PLAN_NOT_FOUND, STUDY_NOT_FOUND, StudyError
+from labloop.i18n import L
 from labloop.paths import StudyLayout
 
 
@@ -24,7 +25,11 @@ def save_study(layout: StudyLayout, study: Study) -> None:
 
 def load_study(layout: StudyLayout) -> Study:
     if not layout.study_json.is_file():
-        raise StudyError(f"study 不存在：{layout.slug}", code=STUDY_NOT_FOUND, details={"slug": layout.slug})
+        raise StudyError(
+            L(f"study 不存在：{layout.slug}", f"Study not found: {layout.slug}"),
+            code=STUDY_NOT_FOUND,
+            details={"slug": layout.slug},
+        )
     return load_model(layout.study_json, Study)
 
 
@@ -38,7 +43,10 @@ def load_recipe(layout: StudyLayout):
 
     if not layout.recipe_json.is_file():
         raise RecipeError(
-            f"study 缺少配方快照：{layout.slug}/recipe.json",
+            L(
+                f"study 缺少配方快照：{layout.slug}/recipe.json",
+                f"Study is missing recipe snapshot: {layout.slug}/recipe.json",
+            ),
             code=RECIPE_NOT_FOUND,
             details={"slug": layout.slug},
         )
@@ -53,7 +61,7 @@ def load_plan(layout: StudyLayout, round_no: int) -> ExperimentPlan:
     path = layout.plan_path(round_no)
     if not path.is_file():
         raise StudyError(
-            f"第 {round_no} 轮计划不存在：{layout.slug}",
+            L(f"第 {round_no} 轮计划不存在：{layout.slug}", f"Plan for round {round_no} does not exist: {layout.slug}"),
             code=PLAN_NOT_FOUND,
             details={"slug": layout.slug, "round": round_no},
         )

@@ -12,6 +12,7 @@ from labloop import __version__
 from labloop.analyze.rules import to_float
 from labloop.domain.enums import Goal, RunStatus
 from labloop.domain.models import ExperimentPlan, Report, ReportRound, RoundAnalysis, RunResult, Study, ToolInfo
+from labloop.i18n import L
 from labloop.report.svg import line_chart
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -61,7 +62,7 @@ def build_report(
     )
 
 
-def build_charts(study: Study, results: list[RunResult]) -> list[dict[str, str]]:
+def build_charts(study: Study, results: list[RunResult], *, lang: str | None = None) -> list[dict[str, str]]:
     """One chart per (primary metric, duration) for a round's ok runs."""
     param = study.parameter.name
     ok_runs = [result for result in results if result.status == RunStatus.OK]
@@ -89,8 +90,8 @@ def build_charts(study: Study, results: list[RunResult]) -> list[dict[str, str]]
     duration_points = [(result.params.get(param, "?"), result.duration_s) for result in ok_runs]
     charts.append(
         {
-            "title": f"{param} → 耗时（秒）",
-            "svg": line_chart(duration_points, title=f"{param} → 耗时（秒）"),
+            "title": f"{param} → {L('耗时（秒）', 'Duration (s)', lang=lang)}",
+            "svg": line_chart(duration_points, title=f"{param} → {L('耗时（秒）', 'Duration (s)', lang=lang)}"),
         }
     )
     return charts
@@ -104,7 +105,7 @@ def write_json_report(report: Report, path: Path) -> None:
     dump_json(report.model_dump(mode="json"), path)
 
 
-def write_html_report(report: Report, study: Study, path: Path) -> None:
+def write_html_report(report: Report, study: Study, path: Path, *, lang: str | None = None) -> None:
     environment = Environment(
         loader=FileSystemLoader(str(TEMPLATE_DIR)),
         autoescape=True,
@@ -113,7 +114,13 @@ def write_html_report(report: Report, study: Study, path: Path) -> None:
     )
     template = environment.get_template("report.html.j2")
     charts_by_round: dict[int, list[dict[str, str]]] = {
-        round_data.round: build_charts(study, round_data.runs) for round_data in report.rounds
+        round_data.round: build_charts(study, round_data.runs, lang=lang) for round_data in report.rounds
     }
-    html = template.render(report=report, study=study, charts_by_round=charts_by_round)
+    html = template.render(
+        report=report,
+        study=study,
+        charts_by_round=charts_by_round,
+        t=lambda zh, en: L(zh, en, lang=lang),
+        html_lang=L("zh-CN", "en", lang=lang),
+    )
     path.write_text(html, encoding="utf-8", newline="\n")

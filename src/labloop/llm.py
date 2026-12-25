@@ -13,6 +13,7 @@ import httpx
 
 from labloop.config import LabloopConfig, llm_api_key, llm_ready, resolve_llm_config
 from labloop.errors import LLM_DISABLED, LLM_OUTPUT_INVALID, LLM_REQUEST_FAILED, LlmError
+from labloop.i18n import L
 
 LLM_TIMEOUT_S = 60.0
 
@@ -48,13 +49,19 @@ def extract_json(text: str) -> dict[str, Any]:
         start = candidate.find("{")
         end = candidate.rfind("}")
         if start == -1 or end <= start:
-            raise LlmError("LLM 输出中没有 JSON 对象", code=LLM_OUTPUT_INVALID) from None
+            raise LlmError(
+                L("LLM 输出中没有 JSON 对象", "LLM output contains no JSON object"), code=LLM_OUTPUT_INVALID
+            ) from None
         try:
             payload = json.loads(candidate[start : end + 1])
         except json.JSONDecodeError as exc:
-            raise LlmError(f"LLM 输出不是合法 JSON：{exc}", code=LLM_OUTPUT_INVALID) from exc
+            raise LlmError(
+                L(f"LLM 输出不是合法 JSON：{exc}", f"LLM output is not valid JSON: {exc}"), code=LLM_OUTPUT_INVALID
+            ) from exc
     if not isinstance(payload, dict):
-        raise LlmError("LLM 输出 JSON 顶层必须是对象", code=LLM_OUTPUT_INVALID)
+        raise LlmError(
+            L("LLM 输出 JSON 顶层必须是对象", "Top level of LLM output JSON must be an object"), code=LLM_OUTPUT_INVALID
+        )
     return payload
 
 
@@ -80,7 +87,7 @@ class LlmClient:
         settings = resolve_llm_config(self._config)
         key = llm_api_key(settings.provider)
         if not key:  # pragma: no cover - llm_ready guards this
-            raise LlmError("缺少 API key", code=LLM_DISABLED)
+            raise LlmError(L("缺少 API key", "API key is missing"), code=LLM_DISABLED)
         base_url = settings.base_url
         model = settings.model
         assert base_url is not None and model is not None
@@ -104,13 +111,21 @@ class LlmClient:
                 response.raise_for_status()
                 data = response.json()
         except httpx.HTTPError as exc:
-            raise LlmError(f"LLM 请求失败：{type(exc).__name__}: {exc}", code=LLM_REQUEST_FAILED) from exc
+            raise LlmError(
+                L(f"LLM 请求失败：{type(exc).__name__}: {exc}", f"LLM request failed: {type(exc).__name__}: {exc}"),
+                code=LLM_REQUEST_FAILED,
+            ) from exc
         except ValueError as exc:
-            raise LlmError(f"LLM 响应不是合法 JSON：{exc}", code=LLM_OUTPUT_INVALID) from exc
+            raise LlmError(
+                L(f"LLM 响应不是合法 JSON：{exc}", f"LLM response is not valid JSON: {exc}"), code=LLM_OUTPUT_INVALID
+            ) from exc
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise LlmError("LLM 响应结构不符合 OpenAI 兼容格式", code=LLM_OUTPUT_INVALID) from exc
+            raise LlmError(
+                L("LLM 响应结构不符合 OpenAI 兼容格式", "LLM response is not in the OpenAI-compatible format"),
+                code=LLM_OUTPUT_INVALID,
+            ) from exc
         if not isinstance(content, str) or not content.strip():
-            raise LlmError("LLM 返回空内容", code=LLM_OUTPUT_INVALID)
+            raise LlmError(L("LLM 返回空内容", "LLM returned empty content"), code=LLM_OUTPUT_INVALID)
         return extract_json(content)

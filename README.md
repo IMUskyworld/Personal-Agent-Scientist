@@ -118,6 +118,16 @@ labloop status <study>        study status
 
 Exit codes: `0` completed · `1` one or more runs failed · `2` not performed (confirmation declined or non-interactive without `--yes`) · `3` internal error · `130` interrupted.
 
+## Interface language
+
+The CLI, prompts, error messages, console reports, and generated HTML reports are bilingual (Chinese default). Switch to English with:
+
+- `--lang en` on the root command or any subcommand (including `--help`), e.g. `labloop --lang en --help` or `labloop report <study> --lang en`;
+- environment variable `LABLOOP_LANG=en`;
+- `language = "en"` in `labloop.toml` (top level).
+
+Precedence is CLI > environment > config > built-in `zh`. HTML reports set `<html lang>` and translate all UI labels accordingly; newly generated offline heuristic summaries, findings, and LLM prompts also follow the selected language. JSON field names are unchanged, and previously saved analysis text is not rewritten retroactively.
+
 ## Study layout
 
 ```text

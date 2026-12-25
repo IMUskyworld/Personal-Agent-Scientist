@@ -14,6 +14,7 @@
   structured configuration validation.
 - Pre-implementation related-work survey in `docs/RELATED-WORK.md`.
 - Agensi Skill wrapper (`agensi-skill/labloop-research-loop`) and upload ZIP (`agensi-skill/dist/labloop-research-loop.zip`) with self-contained `SKILL.md`, standard-library planner/runner/analyzer, and workflow/provider references.
+- Bilingual (Chinese default / English) CLI and report interface: `--lang zh|en` (root and every subcommand, including localized `--help`), `LABLOOP_LANG`, and `labloop.toml` `language`; covers prompts, errors, console output, HTML `<html lang>` and labels, heuristic analysis summaries, and LLM prompts. Default Chinese output is unchanged.
 
 ### Security
 

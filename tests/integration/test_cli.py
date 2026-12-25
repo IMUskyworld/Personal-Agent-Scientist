@@ -19,6 +19,7 @@ ACC_METRIC = "accuracy=acc:\\s*([0-9.]+)"
 
 def run_cli(*args: str, cwd: Path, env_extra: dict[str, str] | None = None) -> tuple[int, str]:
     env = dict(os.environ)
+    env.pop("LABLOOP_LANG", None)
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.update(env_extra or {})
     proc = subprocess.run(

@@ -7,6 +7,7 @@ from labloop.design.heuristic import HeuristicBackend
 from labloop.design.llm import LlmBackend
 from labloop.domain.enums import Backend
 from labloop.errors import INVALID_ARGUMENT, LLM_DISABLED, DesignError
+from labloop.i18n import L
 from labloop.llm import LlmClient
 
 
@@ -33,11 +34,14 @@ def build_backend(
         ready, reason = client.ready()
         if ready:
             return LlmBackend(client, fallback=offline), None
-        return offline, f"auto 降级为离线后端：{reason}"
+        return offline, L(f"auto 降级为离线后端：{reason}", f"auto fell back to offline backend: {reason}")
     kind = Backend(requested_text) if requested_text in {item.value for item in Backend} else None
     if kind is None:
         raise DesignError(
-            f"未知后端：{requested_text!r}（可选：auto / llm / offline）",
+            L(
+                f"未知后端：{requested_text!r}（可选：auto / llm / offline）",
+                f"Unknown backend: {requested_text!r} (choices: auto / llm / offline)",
+            ),
             code=INVALID_ARGUMENT,
             details={"backend": requested_text},
         )
@@ -45,5 +49,5 @@ def build_backend(
         return offline, None
     ready, reason = client.ready()
     if not ready:
-        raise DesignError(f"LLM 后端不可用：{reason}", code=LLM_DISABLED)
+        raise DesignError(L(f"LLM 后端不可用：{reason}", f"LLM backend unavailable: {reason}"), code=LLM_DISABLED)
     return LlmBackend(client, fallback=offline if allow_fallback else None), None

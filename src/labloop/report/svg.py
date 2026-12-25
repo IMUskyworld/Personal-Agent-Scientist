@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from html import escape
 
+from labloop.i18n import L
+
 WIDTH = 680
 HEIGHT = 260
 MARGIN_LEFT = 62
@@ -31,7 +33,7 @@ def line_chart(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
             f'viewBox="0 0 {WIDTH} {HEIGHT}" role="img">'
             f'<text x="{MARGIN_LEFT}" y="18" class="chart-title">{escape(title)}</text>'
-            f'<text x="{MARGIN_LEFT}" y="{HEIGHT // 2}" class="chart-label">（无数据）</text></svg>'
+            f'<text x="{MARGIN_LEFT}" y="{HEIGHT // 2}" class="chart-label">{L("（无数据）", "(no data)")}</text></svg>'
         )
     values = [value for _label, value in points]
     vmin, vmax = min(values), max(values)

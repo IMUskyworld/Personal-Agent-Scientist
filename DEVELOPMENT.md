@@ -428,6 +428,9 @@ LLM 后端可给出同样结构的建议（仍受 `--max-runs` 与数值校验�
 查找顺序：`--config` > `./labloop.toml` > `%APPDATA%/labloop/config.toml`（或 `~/.config/labloop/config.toml`）。
 
 ```toml
+# 界面语言：zh（默认）| en；环境变量 LABLOOP_LANG 与 CLI --lang 覆盖
+language = "zh"
+
 [defaults]
 timeout_s = 1800
 max_runs = 16
@@ -443,7 +446,7 @@ model = "qwen3.8-flash"
 # json_mode = true
 ```
 
-环境变量（优先级最高）：`LABLOOP_LLM_PROVIDER` / `LABLOOP_LLM_BASE_URL` / `LABLOOP_LLM_MODEL` / `LABLOOP_LLM_JSON_MODE` / `LABLOOP_LLM_API_KEY`。
+环境变量：`LABLOOP_LLM_PROVIDER` / `LABLOOP_LLM_BASE_URL` / `LABLOOP_LLM_MODEL` / `LABLOOP_LLM_JSON_MODE` / `LABLOOP_LLM_API_KEY`（覆盖 LLM 配置）；界面语言优先级为 CLI `--lang` > `LABLOOP_LANG` > `language` > `zh`。
 
 DeepSeek 预设：`provider = "deepseek"` 时默认 `base_url = "https://api.deepseek.com"`、`model = "deepseek-flash"`，并启用 `response_format={"type": "json_object"}`；API key 优先读取 `LABLOOP_LLM_API_KEY`，否则回退 `DEEPSEEK_API_KEY`。显式配置的 `base_url` / `model` 始终覆盖预设。无论使用哪个 provider，API key 都只从环境变量读取，**不落盘、不入日志、不入报告**。
 
@@ -619,3 +622,10 @@ M1 domain/paths/config → M2 recipes → M3 design → M4 execute → M5 analyz
 | 15 | `--goal maximizee` / `--backend llmm` 直接抛 Python 栈 | 参数统一校验，抛结构化 `INVALID_ARGUMENT`（exit 3） | 退出码 3 + 明确信息 |
 
 回归：pytest 124 项全绿、ruff/format/pyright 全绿、`verify_mvp.py` 12 PASS / 0 SKIP / 0 FAIL。
+
+### 24.7 中英双语界面（2026-12-25）
+
+- 新增 `src/labloop/i18n.py`（`L(zh, en)`、`resolve_language`、默认 `zh`）。覆盖 CLI help/确认/报错与控制台输出、console/HTML/JSON 报告标签、离线规则摘要与发现、分析规则建议文案、LLM 提示词（英文模式提示词要求英文输出）、错误与配置提示。
+- 切换入口：`--lang`（根命令与全部子命令，含英文 `--help`，`main()` 预扫描并改写 Click help；`scripts/labloop_dev.py` 改调 `main()`）、`LABLOOP_LANG`、`labloop.toml` 的 `language`；优先级 CLI > 环境变量 > 配置 > `zh`。
+- HTML 报告 `<html lang>` 随语言输出；JSON 字段名与 schema 保持不变（不新增字段，避免破坏 schema 契约）。历史已落盘的 analysis 文本不追溯重译。
+- `scripts/labloop_dev.py` 改调 `main()` 以支持启动期 help 本地化；测试 fixture 清理 `LABLOOP_LANG` 并复位语言。新增 8 个 i18n 测试（共 149 项），pytest / ruff / ruff format / pyright / `export_schemas.py --check` / `verify_mvp.py`（12 PASS / 0 SKIP / 0 FAIL）全绿。

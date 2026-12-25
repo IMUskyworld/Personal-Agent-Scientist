@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from labloop.errors import INVALID_ARGUMENT, AmbiguousStudyError, LabloopError
+from labloop.i18n import L
 
 DEFAULT_WORKDIR_NAME = ".labloop"
 _WORD_RE = re.compile(r"[a-z0-9]+")
@@ -30,39 +31,51 @@ def validate_study_name(name: str) -> str:
     """
     if not name or name != name.strip():
         raise LabloopError(
-            f"study 名称不能为空或带首尾空白：{name!r}",
+            L(
+                f"study 名称不能为空或带首尾空白：{name!r}",
+                f"Study name cannot be empty or have leading/trailing whitespace: {name!r}",
+            ),
             code=INVALID_ARGUMENT,
             details={"name": name},
         )
     if len(name) > MAX_STUDY_NAME_LENGTH:
         raise LabloopError(
-            f"study 名称过长（>{MAX_STUDY_NAME_LENGTH} 字符）：{name!r}",
+            L(
+                f"study 名称过长（>{MAX_STUDY_NAME_LENGTH} 字符）：{name!r}",
+                f"Study name is too long (>{MAX_STUDY_NAME_LENGTH} characters): {name!r}",
+            ),
             code=INVALID_ARGUMENT,
             details={"name": name},
         )
     if name in {".", ".."}:
         raise LabloopError(
-            f"study 名称不能是路径符号：{name!r}",
+            L(f"study 名称不能是路径符号：{name!r}", f"Study name cannot be a path symbol: {name!r}"),
             code=INVALID_ARGUMENT,
             details={"name": name},
         )
     illegal = sorted({char for char in name if char in _ILLEGAL_NAME_CHARS or ord(char) < 32})
     if illegal:
         raise LabloopError(
-            f'study 名称含非法字符 {"".join(illegal)}（不能包含路径分隔符或 <>:"/|?*）',
+            L(
+                f'study 名称含非法字符 {"".join(illegal)}（不能包含路径分隔符或 <>:"/|?*）',
+                f"Invalid chars {''.join(illegal)} in study name (no separators or reserved chars)",
+            ),
             code=INVALID_ARGUMENT,
             details={"name": name, "illegal": illegal},
         )
     if name.endswith("."):
         raise LabloopError(
-            f"study 名称不能以「.」结尾（Windows 不支持）：{name!r}",
+            L(
+                f"study 名称不能以「.」结尾（Windows 不支持）：{name!r}",
+                f"Study name cannot end with a dot (unsupported on Windows): {name!r}",
+            ),
             code=INVALID_ARGUMENT,
             details={"name": name},
         )
     stem = name.split(".")[0].lower()
     if stem in _RESERVED_NAMES:
         raise LabloopError(
-            f"study 名称是 Windows 保留名：{name!r}",
+            L(f"study 名称是 Windows 保留名：{name!r}", f"Study name is a reserved Windows name: {name!r}"),
             code=INVALID_ARGUMENT,
             details={"name": name},
         )
@@ -196,7 +209,10 @@ class WorkLayout:
         if len(matches) > 1:
             candidates = sorted(layout.slug for layout in matches)
             raise AmbiguousStudyError(
-                f"study 名「{name}」匹配到多个：{', '.join(candidates)}",
+                L(
+                    f"study 名「{name}」匹配到多个：{', '.join(candidates)}",
+                    f"Study name '{name}' matches multiple studies: {', '.join(candidates)}",
+                ),
                 details={"name": name, "candidates": candidates},
             )
         return None

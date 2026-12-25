@@ -19,6 +19,7 @@ from labloop.errors import RUN_FAILED, LabloopError
 from labloop.execute.envrecord import collect_env
 from labloop.execute.logstream import CHUNK_BYTES, LogStream
 from labloop.execute.metrics import parse_metrics
+from labloop.i18n import L
 from labloop.paths import StudyLayout
 from labloop.recipes.model import Recipe
 
@@ -223,19 +224,28 @@ class Runner:
 
     def run_round(self, *, max_runs: int | None = None, deadline: float | None = None) -> RunRoundOutcome:
         if not self._cwd.is_dir():
-            raise LabloopError(f"实验目录不存在：{self._cwd}", code=RUN_FAILED, details={"cwd": str(self._cwd)})
+            raise LabloopError(
+                L(f"实验目录不存在：{self._cwd}", f"Experiment directory not found: {self._cwd}"),
+                code=RUN_FAILED,
+                details={"cwd": str(self._cwd)},
+            )
         outcome = RunRoundOutcome()
         pending = self.pending()
         if max_runs is not None and len(pending) > max_runs:
-            self._echo(f"待执行 {len(pending)} 个 run，按 --max-runs={max_runs} 截断")
+            self._echo(
+                L(
+                    f"待执行 {len(pending)} 个 run，按 --max-runs={max_runs} 截断",
+                    f"{len(pending)} runs pending, truncated by --max-runs={max_runs}",
+                )
+            )
             outcome.stopped = "max_runs"
             pending = pending[:max_runs]
         for spec in pending:
             if deadline is not None and time.monotonic() >= deadline:
-                self._echo("预算耗尽，停止执行")
+                self._echo(L("预算耗尽，停止执行", "Budget exhausted; stopping execution"))
                 outcome.stopped = "budget"
                 break
-            self._echo(f"▶ {spec.id}：{spec.command}")
+            self._echo(f"▶ {spec.id}{L('：', ': ')}{spec.command}")
             outcome.results.append(self._execute_one(spec))
         return outcome
 
@@ -261,7 +271,7 @@ class Runner:
                 log_path=log_path,
             )
         except KeyboardInterrupt:
-            self._append_log(log_path, "[用户中断]\n")
+            self._append_log(log_path, L("[用户中断]\n", "[User interrupted]\n"))
             self._write_result(
                 run_dir,
                 RunResult(
@@ -272,7 +282,7 @@ class Runner:
                     started_at=started_at,
                     ended_at=_now(),
                     duration_s=time.perf_counter() - started,
-                    error="用户中断（Ctrl+C）",
+                    error=L("用户中断（Ctrl+C）", "User interrupted (Ctrl+C)"),
                 ),
             )
             raise
@@ -298,9 +308,9 @@ class Runner:
             warnings = [Note(code="METRIC_UNPARSEABLE", message=message) for message in parse_warnings]
         error: str | None = None
         if status == RunStatus.TIMEOUT:
-            error = f"超时（{timeout_s:.0f}s）"
+            error = L(f"超时（{timeout_s:.0f}s）", f"Timed out ({timeout_s:.0f}s)")
         elif status == RunStatus.FAILED:
-            error = f"退出码 {exit_code}"
+            error = L(f"退出码 {exit_code}", f"Exit code {exit_code}")
         result = RunResult(
             run_id=spec.id,
             params=spec.params,

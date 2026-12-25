@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from labloop.domain.enums import MetricKind
+from labloop.i18n import L
 from labloop.recipes.model import MetricRule
 
 #: Read size when scanning a log file for the last metric match.
@@ -47,13 +48,23 @@ def parse_metrics(
                 template_vars=template_vars,
             )
         except Exception as exc:
-            warnings.append(f"指标 {rule.name} 解析失败：{type(exc).__name__}: {exc}")
+            warnings.append(
+                L(
+                    f"指标 {rule.name} 解析失败：{type(exc).__name__}: {exc}",
+                    f"Metric {rule.name} parse failed: {type(exc).__name__}: {exc}",
+                )
+            )
             continue
         if value is None:
-            warnings.append(f"指标 {rule.name} 未在输出中找到")
+            warnings.append(L(f"指标 {rule.name} 未在输出中找到", f"Metric {rule.name} not found in output"))
             continue
         if not math.isfinite(value):
-            warnings.append(f"指标 {rule.name} 不是有限数值（{value}），已忽略")
+            warnings.append(
+                L(
+                    f"指标 {rule.name} 不是有限数值（{value}），已忽略",
+                    f"Metric {rule.name} is not a finite number ({value}); ignored",
+                )
+            )
             continue
         metrics[rule.name] = value
     return metrics, warnings
@@ -90,7 +101,7 @@ def _extract(
         assert rule.pattern is not None
         if stdout_path is not None:
             if not stdout_path.is_file():
-                raise FileNotFoundError(f"日志文件不存在：{stdout_path}")
+                raise FileNotFoundError(L(f"日志文件不存在：{stdout_path}", f"Log file not found: {stdout_path}"))
             raw = _last_regex_match(rule.pattern, stdout_path)
         else:
             matches = re.findall(rule.pattern, stdout_text or "")
@@ -108,11 +119,11 @@ def _extract(
         header = [cell.strip() for cell in rows[0]]
         column = rule.column or ""
         if column not in header:
-            raise ValueError(f"CSV 缺少列「{column}」")
+            raise ValueError(L(f"CSV 缺少列「{column}」", f"CSV is missing column '{column}'"))
         index = header.index(column)
         last_cells = rows[-1]
         if index >= len(last_cells):
-            raise ValueError("CSV 最后一行列数不足")
+            raise ValueError(L("CSV 最后一行列数不足", "Last CSV row has too few columns"))
         return float(last_cells[index].strip())
     if rule.kind == MetricKind.JSON_FILE:
         path = _resolve(rule.file or "", template_vars, cwd)
@@ -124,7 +135,9 @@ def _extract(
             elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
                 node = node[int(part)]
             else:
-                raise KeyError(f"JSON 路径 {rule.point} 在「{part}」处中断")
+                raise KeyError(
+                    L(f"JSON 路径 {rule.point} 在「{part}」处中断", f"JSON path {rule.point} breaks at '{part}'")
+                )
         return float(node)  # type: ignore[arg-type]
     return None
 
@@ -137,7 +150,7 @@ def _resolve(template: str, template_vars: dict[str, str], cwd: Path) -> Path:
 
 def _read_text(path: Path) -> str:
     if not path.is_file():
-        raise FileNotFoundError(f"文件不存在：{path}")
+        raise FileNotFoundError(L(f"文件不存在：{path}", f"File not found: {path}"))
     data = path.read_bytes()
     for encoding in ("utf-8", "gbk"):
         try:
